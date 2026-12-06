@@ -21,59 +21,87 @@ import (
 // Required commands that resolve to nothing produce a warning, optional ones are
 // skipped silently.
 func (o *Orchestrator) createSystemBinLinks(stagingDir string, p *plan) error {
-	binDir := filepath.Join(stagingDir, "bin")
 	venvDir := filepath.Join(stagingDir, venv.DefaultSubdir)
-	venvBinDir := filepath.Join(venvDir, "bin")
-	venvExists := dirExists(venvDir)
-
+	dirs := binLinkDirs{
+		bin:        filepath.Join(stagingDir, "bin"),
+		venvBin:    filepath.Join(venvDir, "bin"),
+		venvExists: dirExists(venvDir),
+	}
 	for _, command := range shims.KnownCommands() {
 		if p.managedCommandNames[command] {
 			continue
 		}
-
-		venvCommandPath := filepath.Join(venvBinDir, command)
-		if isExecutableFile(venvCommandPath) {
-			content, err := renderVenvPythonWrapper(command, venv.DefaultSubdir)
-			if err != nil {
-				return err
-			}
-			if err := writeWrapper(binDir, command, content); err != nil {
-				return err
-			}
-			o.logf("Created venv bin link for %s", command)
-			continue
-		}
-
-		systemPath, ok := o.lookSystemCommandFn()(command)
-		if !ok {
-			if !shims.IsOptional(command) {
-				o.logf("[WARNING] command %s not found in system directories; skipping bin link", command)
-			}
-			continue
-		}
-
-		// Run a system pip command with the release interpreter only when its
-		// package is installed into the release venv. An undeclared optional
-		// pip package (e.g. tt-burnin, #97) is not in the venv, so its system
-		// command keeps its own interpreter via a plain symlink.
-		if _, inVenv := p.pipPackages[command]; pipPackageCommands[command] && venvExists && inVenv {
-			content, err := renderAbsolutePythonWrapper(systemPath, venv.DefaultSubdir)
-			if err != nil {
-				return err
-			}
-			if err := writeWrapper(binDir, command, content); err != nil {
-				return err
-			}
-			o.logf("Created python bin link for %s -> %s", command, systemPath)
-			continue
-		}
-
-		if err := symlinkForce(binDir, command, systemPath); err != nil {
+		if err := o.createSystemBinLink(dirs, command, p); err != nil {
 			return err
 		}
-		o.logf("Linked system command %s -> %s", command, systemPath)
 	}
 	return nil
+}
+
+// binLinkDirs holds the staging directories createSystemBinLink writes into
+// and reads from.
+type binLinkDirs struct {
+	bin        string
+	venvBin    string
+	venvExists bool
+}
+
+// createSystemBinLink creates the bin/<command> entry for one command, in the
+// order of preference documented on createSystemBinLinks.
+func (o *Orchestrator) createSystemBinLink(dirs binLinkDirs, command string, p *plan) error {
+	if isExecutableFile(filepath.Join(dirs.venvBin, command)) {
+		content, err := renderVenvPythonWrapper(command, venv.DefaultSubdir)
+		if err := writeRenderedWrapper(dirs.bin, command, content, err); err != nil {
+			return err
+		}
+		o.logf("Created venv bin link for %s", command)
+		return nil
+	}
+
+	systemPath, ok := o.lookSystemCommandFn()(command)
+	if !ok {
+		if !shims.IsOptional(command) {
+			o.logf("[WARNING] command %s not found in system directories; skipping bin link", command)
+		}
+		return nil
+	}
+
+	if dirs.venvExists && p.installsPipCommand(command) {
+		content, err := renderAbsolutePythonWrapper(systemPath, venv.DefaultSubdir)
+		if err := writeRenderedWrapper(dirs.bin, command, content, err); err != nil {
+			return err
+		}
+		o.logf("Created python bin link for %s -> %s", command, systemPath)
+		return nil
+	}
+
+	if err := symlinkForce(dirs.bin, command, systemPath); err != nil {
+		return err
+	}
+	o.logf("Linked system command %s -> %s", command, systemPath)
+	return nil
+}
+
+// installsPipCommand reports whether command is provided by a pip package that
+// the plan installs into the release venv. Only then may a system copy of the
+// command run with the release interpreter. An undeclared optional pip package
+// (e.g. tt-burnin, #97) is not in the venv, so its system command keeps its own
+// interpreter via a plain symlink.
+func (p *plan) installsPipCommand(command string) bool {
+	if !pipPackageCommands[command] {
+		return false
+	}
+	_, inVenv := p.pipPackages[command]
+	return inVenv
+}
+
+// writeRenderedWrapper writes a rendered wrapper, passing through a render
+// error.
+func writeRenderedWrapper(binDir, command string, content []byte, renderErr error) error {
+	if renderErr != nil {
+		return renderErr
+	}
+	return writeWrapper(binDir, command, content)
 }
 
 // lookSystemCommandFn returns the configured system-command lookup, defaulting
