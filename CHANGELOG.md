@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-07
+
 ### Added
 
 - **`install`** resolves unpinned system and Python packages to candidates
@@ -50,6 +52,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and manifest lookups (`install`, `capture --base`, `diff`, `list`) prefer a
   local manifest over a catalog manifest with the same release name (`list`
   includes `local` in the bracketed status).
+- **`capture` / `install`** read only standard output from `dpkg-query`,
+  `rpm`, and the APT installed-package check. A warning on standard error (for
+  example, a malformed `/var/lib/dpkg/status` entry for another package) no
+  longer makes an installed package look missing; standard error is still
+  included in error messages.
 
 ## [0.1.1] - 2026-08-15
 
@@ -94,6 +101,7 @@ release-stamped binaries.
   linux/amd64 and linux/arm64 with checksums and publishes them to a GitHub
   Release on `v*` tags.
 
-[Unreleased]: https://github.com/tetsuh/tt-env-go/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/tetsuh/tt-env-go/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/tetsuh/tt-env-go/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/tetsuh/tt-env-go/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/tetsuh/tt-env-go/releases/tag/v0.1.0
