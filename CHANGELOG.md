@@ -36,6 +36,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   longer installed, pinned, or captured (pins in older manifests are ignored),
   and `tt-flash` is captured under `python_packages`. Capturing from a release
   installed before this change fails until `tt-flash` is in its virtualenv.
+- **`install` / `capture`** treat `tt-burnin` as an optional pip package: it is
+  installed only when the stack manifest declares it in `python_packages`, and
+  capture omits it when it is not installed. Its latest release pins an older
+  `pyluwen` than `tt-smi` and `tt-flash`, which held those back in the shared
+  release virtualenv. The `tt-burnin` shim is now an optional command.
 
 ### Fixed
 

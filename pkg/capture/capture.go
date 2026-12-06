@@ -386,7 +386,8 @@ func (c *Capturer) captureSystemPackages(ctx context.Context, osm *manifest.OSMa
 }
 
 // capturePythonPackages probes the installed version of each pip package within
-// the base release virtualenv. Every pip package must be installed.
+// the base release virtualenv. Every required pip package must be installed;
+// a missing optional one is omitted.
 func (c *Capturer) capturePythonPackages(ctx context.Context, inst *version.Installer, probeRelease string) (map[string]string, error) {
 	venvPython := filepath.Join(inst.ReleaseDir(probeRelease), "venv", "bin", "python")
 	if _, err := os.Stat(venvPython); err != nil {
@@ -399,6 +400,10 @@ func (c *Capturer) capturePythonPackages(ctx context.Context, inst *version.Inst
 			return nil, fmt.Errorf("capture: probe python package %q: %w", pkg, err)
 		}
 		if !installed {
+			if stackpolicy.IsOptionalPipPackage(pkg) {
+				c.logf("Optional python package %s is not installed; omitting from capture", pkg)
+				continue
+			}
 			return nil, fmt.Errorf("capture: required python package %q is not installed in %s", pkg, venvPython)
 		}
 		out[pkg] = ver

@@ -22,12 +22,12 @@ var requiredCommands = []string{
 	"tt-smi",
 	"tt-flash",
 	"tt-topology",
-	"tt-burnin",
 }
 
 // optionalCommands are generated too but may legitimately be absent from a
 // given release.
 var optionalCommands = []string{
+	"tt-burnin",
 	"tt-metalium",
 	"tt-metalium-ubuntu22",
 	"tt-metalium-ubuntu24",

@@ -67,29 +67,39 @@ func TestCreateSystemBinLinksSymlink(t *testing.T) {
 	}
 }
 
-func TestCreateSystemBinLinksPipAbsoluteWrapper(t *testing.T) {
+// linkSystemCommandWithVenv runs createSystemBinLinks with an existing release
+// venv that does not provide command, while the host provides command as a
+// system executable with the given content. It returns the bin entry path and
+// the system executable path.
+func linkSystemCommandWithVenv(t *testing.T, command, content string, pipPackages map[string]string) (binPath, sysBin string) {
+	t.Helper()
 	staging := t.TempDir()
-	// Venv exists but does not provide tt-smi; system tt-smi is a pip command,
-	// so an absolute python wrapper must be written.
 	if err := os.MkdirAll(filepath.Join(staging, venv.DefaultSubdir, "bin"), 0o755); err != nil {
 		t.Fatalf("mkdir venv: %v", err)
 	}
-	sysBin := filepath.Join(t.TempDir(), "tt-smi")
-	writeExecutable(t, sysBin, "#!/bin/sh\n")
+	sysBin = filepath.Join(t.TempDir(), command)
+	writeExecutable(t, sysBin, content)
 
 	orch := &Orchestrator{Root: t.TempDir(), Logf: func(string, ...any) {},
 		LookSystemCommand: func(cmd string) (string, bool) {
-			if cmd == "tt-smi" {
+			if cmd == command {
 				return sysBin, true
 			}
 			return "", false
 		}}
-	p := &plan{managedCommandNames: map[string]bool{}}
+	p := &plan{managedCommandNames: map[string]bool{}, pipPackages: pipPackages}
 	if err := orch.createSystemBinLinks(staging, p); err != nil {
 		t.Fatalf("createSystemBinLinks: %v", err)
 	}
+	return filepath.Join(staging, "bin", command), sysBin
+}
 
-	wrapper := filepath.Join(staging, "bin", "tt-smi")
+func TestCreateSystemBinLinksPipAbsoluteWrapper(t *testing.T) {
+	// Venv exists but does not provide tt-smi; system tt-smi is a pip command
+	// whose package the plan installs, so an absolute python wrapper must be
+	// written.
+	wrapper, sysBin := linkSystemCommandWithVenv(t, "tt-smi", "#!/bin/sh\n", map[string]string{"tt-smi": ""})
+
 	if _, err := os.Lstat(wrapper); err != nil {
 		t.Fatalf("expected wrapper at %s: %v", wrapper, err)
 	}
@@ -99,6 +109,22 @@ func TestCreateSystemBinLinksPipAbsoluteWrapper(t *testing.T) {
 	content := readFile(t, wrapper)
 	if !strings.Contains(content, "TARGET_COMMAND") || !strings.Contains(content, sysBin) {
 		t.Errorf("expected absolute python wrapper targeting %s, got:\n%s", sysBin, content)
+	}
+}
+
+// TestCreateSystemBinLinksUndeclaredPipPackageSymlinks checks that a system pip
+// command whose package is not installed into the venv (an undeclared optional
+// package such as tt-burnin, #97) keeps its own interpreter via a symlink
+// instead of an absolute python wrapper that would run it with the venv python.
+func TestCreateSystemBinLinksUndeclaredPipPackageSymlinks(t *testing.T) {
+	link, sysBin := linkSystemCommandWithVenv(t, "tt-burnin", "#!/usr/bin/python3\n", map[string]string{"tt-smi": "", "tt-flash": ""})
+
+	target, err := os.Readlink(link)
+	if err != nil {
+		t.Fatalf("expected symlink at %s, got a wrapper: %v", link, err)
+	}
+	if target != sysBin {
+		t.Errorf("symlink target = %q, want %q", target, sysBin)
 	}
 }
 

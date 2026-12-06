@@ -66,6 +66,9 @@ func TestIsOptional(t *testing.T) {
 	if !IsOptional("tt-studio") {
 		t.Errorf("tt-studio should be optional")
 	}
+	if !IsOptional("tt-burnin") {
+		t.Errorf("tt-burnin should be optional (#97)")
+	}
 }
 
 func TestGenerateWritesExecutableShims(t *testing.T) {
