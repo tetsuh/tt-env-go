@@ -106,8 +106,11 @@ func (m *AptManager) IsInstalled(ctx context.Context, name string) (bool, error)
 	if err := validateArg("package name", name); err != nil {
 		return false, err
 	}
-	out, err := m.runner().Run(ctx, "dpkg-query", "-W", "-f=${Status}", name)
-	status := strings.TrimSpace(string(out))
+	// Parse stdout only: dpkg-query may print warnings on stderr (for example
+	// about a malformed status entry of another package) while succeeding.
+	stdout, stderr, err := RunSplit(ctx, m.runner(), "dpkg-query", "-W", "-f=${Status}", name)
+	out := CombineOutput(stdout, stderr)
+	status := strings.TrimSpace(string(stdout))
 	if strings.HasPrefix(status, "install ok installed") {
 		return true, nil
 	}
