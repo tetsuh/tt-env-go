@@ -36,13 +36,15 @@ func exitCode(err error) (int, bool) {
 // or otherwise not-installed state yields ("", false, nil). dpkg-query exits
 // with code 1 when the package is unknown, which is reported as not installed;
 // any other failure (other exit codes, missing binary, context cancellation)
-// is returned as an error. It is shared by the capture and install engines so
-// both probe installed versions identically.
+// is returned as an error. Only stdout is parsed, so warnings dpkg-query prints
+// on stderr (for example about a malformed status database entry of another
+// package) do not hide an installed package. It is shared by the capture and
+// install engines so both probe installed versions identically.
 func DpkgQuery(ctx context.Context, runner packagemanager.CommandRunner, name string) (string, bool, error) {
 	if runner == nil {
 		runner = packagemanager.ExecRunner{}
 	}
-	out, err := runner.Run(ctx, "dpkg-query", "-W", "-f=${db:Status-Abbrev} ${Version}", "--", name)
+	out, _, err := packagemanager.RunSplit(ctx, runner, "dpkg-query", "-W", "-f=${db:Status-Abbrev} ${Version}", "--", name)
 	if err != nil {
 		if code, ok := exitCode(err); ok && code == 1 {
 			return "", false, nil // package not found
@@ -66,11 +68,12 @@ func DpkgQuery(ctx context.Context, runner packagemanager.CommandRunner, name st
 // `rpm -q`. RPM exits with code 1 when the package is not installed, which is
 // reported as ("", false, nil); other failures are surfaced. It shares the
 // same installed/not-installed contract as DpkgQuery for DNF-backed installs.
+// As with DpkgQuery, only stdout is parsed so stderr warnings are ignored.
 func RpmQuery(ctx context.Context, runner packagemanager.CommandRunner, name string) (string, bool, error) {
 	if runner == nil {
 		runner = packagemanager.ExecRunner{}
 	}
-	out, err := runner.Run(ctx, "rpm", "-q", "--qf", "%{VERSION}-%{RELEASE}", "--", name)
+	out, _, err := packagemanager.RunSplit(ctx, runner, "rpm", "-q", "--qf", "%{VERSION}-%{RELEASE}", "--", name)
 	if err != nil {
 		if code, ok := exitCode(err); ok && code == 1 {
 			return "", false, nil // package not found

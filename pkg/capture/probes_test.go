@@ -33,6 +33,32 @@ func TestDefaultDpkgVersion(t *testing.T) {
 	}
 }
 
+// dpkgStatusWarning is the stderr dpkg-query prints when another package's
+// status database entry is malformed; the query itself still succeeds (#91).
+const dpkgStatusWarning = "dpkg-query: warning: parsing file '/var/lib/dpkg/status' near line 73643 package 'python3-pyluwen':\n missing 'Description' field\n"
+
+func TestDpkgQueryIgnoresStderrWarning(t *testing.T) {
+	runner := &packagemanager.MockRunner{Responses: []packagemanager.CommandResponse{{
+		Output: []byte("ii  2.12.0"),
+		Stderr: []byte(dpkgStatusWarning),
+	}}}
+	v, ok, err := DpkgQuery(context.Background(), runner, "tenstorrent-dkms")
+	if err != nil || !ok || v != "2.12.0" {
+		t.Fatalf("DpkgQuery() = %q, %v, %v; want \"2.12.0\", true, nil", v, ok, err)
+	}
+}
+
+func TestRpmQueryIgnoresStderrWarning(t *testing.T) {
+	runner := &packagemanager.MockRunner{Responses: []packagemanager.CommandResponse{{
+		Output: []byte("1.2.3-4.fc42\n"),
+		Stderr: []byte("warning: Signature not supported. Hash algorithm SHA1 not available.\n"),
+	}}}
+	v, ok, err := RpmQuery(context.Background(), runner, "pkg")
+	if err != nil || !ok || v != "1.2.3-4.fc42" {
+		t.Fatalf("RpmQuery() = %q, %v, %v; want \"1.2.3-4.fc42\", true, nil", v, ok, err)
+	}
+}
+
 func TestDefaultDpkgVersionResidualConfig(t *testing.T) {
 	runner := &packagemanager.MockRunner{}
 	runner.RunFunc = func(_ context.Context, name string, args ...string) ([]byte, error) {

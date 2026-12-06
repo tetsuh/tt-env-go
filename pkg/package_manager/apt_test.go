@@ -150,6 +150,16 @@ func TestAptManagerIsInstalled(t *testing.T) {
 			want: false,
 		},
 		{
+			// Regression for #91: a dpkg status-database warning about another
+			// package on stderr must not hide an installed package.
+			name: "installed with stderr warning",
+			response: CommandResponse{
+				Output: []byte("install ok installed"),
+				Stderr: []byte("dpkg-query: warning: parsing file '/var/lib/dpkg/status' near line 73643 package 'python3-pyluwen':\n missing 'Description' field\n"),
+			},
+			want: true,
+		},
+		{
 			name:     "config files only",
 			response: CommandResponse{Output: []byte("deinstall ok config-files")},
 			want:     false,
