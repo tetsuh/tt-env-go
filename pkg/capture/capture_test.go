@@ -136,6 +136,30 @@ func newCapturer(t *testing.T, root, osRelease string) *Capturer {
 	}
 }
 
+// TestCaptureRecordsSmiAndFlashFromVenv checks that tt-smi and tt-flash are
+// captured from the release venv, not as system packages (#95).
+func TestCaptureRecordsSmiAndFlashFromVenv(t *testing.T) {
+	root, osRelease := setupRoot(t)
+	c := newCapturer(t, root, osRelease)
+
+	res, err := c.Capture(context.Background(), "2026.06.01", Options{DryRun: true})
+	if err != nil {
+		t.Fatalf("Capture dry-run: %v", err)
+	}
+	var m manifest.Manifest
+	if err := json.Unmarshal(res.ManifestJSON, &m); err != nil {
+		t.Fatalf("rendered manifest is not valid JSON: %v", err)
+	}
+	if got := m.PythonPackages["tt-flash"]; got != "4.2.0" {
+		t.Errorf("python_packages.tt-flash = %q, want 4.2.0", got)
+	}
+	for _, virtual := range []string{"smi", "flash"} {
+		if v, ok := m.SystemPackages[virtual]; ok {
+			t.Errorf("system_packages.%s = %q, want absent", virtual, v)
+		}
+	}
+}
+
 func TestCaptureDryRunProbesInstalledVersions(t *testing.T) {
 	root, osRelease := setupRoot(t)
 	c := newCapturer(t, root, osRelease)
@@ -166,15 +190,6 @@ func TestCaptureDryRunProbesInstalledVersions(t *testing.T) {
 	}
 	if m.PythonPackages["tt-smi"] != "5.2.0" {
 		t.Errorf("python_packages.tt-smi = %q, want 5.2.0", m.PythonPackages["tt-smi"])
-	}
-	// tt-smi and tt-flash are captured from the venv, not as system packages (#95).
-	if m.PythonPackages["tt-flash"] != "4.2.0" {
-		t.Errorf("python_packages.tt-flash = %q, want 4.2.0", m.PythonPackages["tt-flash"])
-	}
-	for _, virtual := range []string{"smi", "flash"} {
-		if v, ok := m.SystemPackages[virtual]; ok {
-			t.Errorf("system_packages.%s = %q, want absent", virtual, v)
-		}
 	}
 	if m.GitComponents["tt-studio"].Version != installedGitHeads["tt-studio"] {
 		t.Errorf("git tt-studio version = %q", m.GitComponents["tt-studio"].Version)
