@@ -67,6 +67,7 @@ var installedDpkgVersions = map[string]string{
 
 var installedPipVersions = map[string]string{
 	"tt-smi":        "5.2.0",
+	"tt-flash":      "4.2.0",
 	"tt-umd":        "0.9.5",
 	"textual":       "0.59.0",
 	"elasticsearch": "8.11.0",
@@ -165,6 +166,15 @@ func TestCaptureDryRunProbesInstalledVersions(t *testing.T) {
 	}
 	if m.PythonPackages["tt-smi"] != "5.2.0" {
 		t.Errorf("python_packages.tt-smi = %q, want 5.2.0", m.PythonPackages["tt-smi"])
+	}
+	// tt-smi and tt-flash are captured from the venv, not as system packages (#95).
+	if m.PythonPackages["tt-flash"] != "4.2.0" {
+		t.Errorf("python_packages.tt-flash = %q, want 4.2.0", m.PythonPackages["tt-flash"])
+	}
+	for _, virtual := range []string{"smi", "flash"} {
+		if v, ok := m.SystemPackages[virtual]; ok {
+			t.Errorf("system_packages.%s = %q, want absent", virtual, v)
+		}
 	}
 	if m.GitComponents["tt-studio"].Version != installedGitHeads["tt-studio"] {
 		t.Errorf("git tt-studio version = %q", m.GitComponents["tt-studio"].Version)
@@ -292,7 +302,7 @@ func TestCaptureMissingPinnedSystemPackageFails(t *testing.T) {
 	root, osRelease := setupRoot(t)
 	c := newCapturer(t, root, osRelease)
 	c.DpkgVersion = func(_ context.Context, name string) (string, bool, error) {
-		if name == "tt-flash" {
+		if name == "tt-topology" {
 			return "", false, nil // not installed
 		}
 		v, ok := installedDpkgVersions[name]
