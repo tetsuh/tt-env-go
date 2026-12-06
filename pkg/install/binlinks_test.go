@@ -84,7 +84,7 @@ func TestCreateSystemBinLinksPipAbsoluteWrapper(t *testing.T) {
 			}
 			return "", false
 		}}
-	p := &plan{managedCommandNames: map[string]bool{}}
+	p := &plan{managedCommandNames: map[string]bool{}, pipPackages: map[string]string{"tt-smi": ""}}
 	if err := orch.createSystemBinLinks(staging, p); err != nil {
 		t.Fatalf("createSystemBinLinks: %v", err)
 	}
@@ -99,6 +99,40 @@ func TestCreateSystemBinLinksPipAbsoluteWrapper(t *testing.T) {
 	content := readFile(t, wrapper)
 	if !strings.Contains(content, "TARGET_COMMAND") || !strings.Contains(content, sysBin) {
 		t.Errorf("expected absolute python wrapper targeting %s, got:\n%s", sysBin, content)
+	}
+}
+
+// TestCreateSystemBinLinksUndeclaredPipPackageSymlinks checks that a system pip
+// command whose package is not installed into the venv (an undeclared optional
+// package such as tt-burnin, #97) keeps its own interpreter via a symlink
+// instead of an absolute python wrapper that would run it with the venv python.
+func TestCreateSystemBinLinksUndeclaredPipPackageSymlinks(t *testing.T) {
+	staging := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(staging, venv.DefaultSubdir, "bin"), 0o755); err != nil {
+		t.Fatalf("mkdir venv: %v", err)
+	}
+	sysBin := filepath.Join(t.TempDir(), "tt-burnin")
+	writeExecutable(t, sysBin, "#!/usr/bin/python3\n")
+
+	orch := &Orchestrator{Root: t.TempDir(), Logf: func(string, ...any) {},
+		LookSystemCommand: func(cmd string) (string, bool) {
+			if cmd == "tt-burnin" {
+				return sysBin, true
+			}
+			return "", false
+		}}
+	p := &plan{managedCommandNames: map[string]bool{}, pipPackages: map[string]string{"tt-smi": "", "tt-flash": ""}}
+	if err := orch.createSystemBinLinks(staging, p); err != nil {
+		t.Fatalf("createSystemBinLinks: %v", err)
+	}
+
+	link := filepath.Join(staging, "bin", "tt-burnin")
+	target, err := os.Readlink(link)
+	if err != nil {
+		t.Fatalf("expected symlink at %s, got a wrapper: %v", link, err)
+	}
+	if target != sysBin {
+		t.Errorf("symlink target = %q, want %q", target, sysBin)
 	}
 }
 

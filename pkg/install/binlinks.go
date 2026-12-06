@@ -15,8 +15,9 @@ import (
 // proto1's _install_create_system_bin_links. Commands provided by git or
 // container components are skipped (those already have wrappers). For each
 // remaining command it prefers, in order: a venv-provided command (venv python
-// wrapper); a system command that is also a pip command when a venv exists
-// (absolute python wrapper); otherwise a plain symlink to the system command.
+// wrapper); a system command that is also a pip command whose package the plan
+// installs into an existing venv (absolute python wrapper); otherwise a plain
+// symlink to the system command.
 // Required commands that resolve to nothing produce a warning, optional ones are
 // skipped silently.
 func (o *Orchestrator) createSystemBinLinks(stagingDir string, p *plan) error {
@@ -51,7 +52,11 @@ func (o *Orchestrator) createSystemBinLinks(stagingDir string, p *plan) error {
 			continue
 		}
 
-		if pipPackageCommands[command] && venvExists {
+		// Run a system pip command with the release interpreter only when its
+		// package is installed into the release venv. An undeclared optional
+		// pip package (e.g. tt-burnin, #97) is not in the venv, so its system
+		// command keeps its own interpreter via a plain symlink.
+		if _, inVenv := p.pipPackages[command]; pipPackageCommands[command] && venvExists && inVenv {
 			content, err := renderAbsolutePythonWrapper(systemPath, venv.DefaultSubdir)
 			if err != nil {
 				return err
