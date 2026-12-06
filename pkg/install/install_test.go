@@ -152,11 +152,18 @@ func TestInstallSystemPackagePath(t *testing.T) {
 	specs := installSpecs(runner)
 	for _, want := range []string{
 		"cmake", "ninja-build", "zlib1g-dev",
-		"tenstorrent-dkms=1.0.0", "tt-smi=2.0.0", "tt-flash=3.0.0",
+		"tenstorrent-dkms=1.0.0",
 		"tt-topology=4.0.0", "tt-metalium=5.0.0",
 	} {
 		if !contains(specs, want) {
 			t.Errorf("apt install missing spec %q (got %v)", want, specs)
+		}
+	}
+	// tt-smi and tt-flash come from PyPI, not APT (#95), even when an older
+	// stack manifest still pins them as system packages.
+	for _, s := range specs {
+		if strings.HasPrefix(s, "tt-smi") || strings.HasPrefix(s, "tt-flash") {
+			t.Errorf("apt install must not include %q (got %v)", s, specs)
 		}
 	}
 }
@@ -594,7 +601,7 @@ func TestInstallUpgradeUnpinned(t *testing.T) {
 	}
 	for _, want := range []string{
 		"cmake", "ninja-build", "zlib1g-dev", "tenstorrent-dkms",
-		"tt-smi", "tt-flash", "tt-topology", "tt-metalium",
+		"tt-topology", "tt-metalium",
 	} {
 		if !contains(specs, want) {
 			t.Errorf("apt install missing unpinned spec %q (got %v)", want, specs)
@@ -610,6 +617,10 @@ func TestInstallUpgradeUnpinned(t *testing.T) {
 		if strings.Contains(s, "==") {
 			t.Errorf("latest install must not pin pip package, got %q", s)
 		}
+	}
+	// tt-flash is installed from PyPI (#95).
+	if !contains(pip, "tt-flash") {
+		t.Errorf("pip install missing tt-flash (got %v)", pip)
 	}
 
 	// Git component is cloned at the resolved remote HEAD.
@@ -759,7 +770,7 @@ func TestInstallWritesLockPinned(t *testing.T) {
 		t.Fatalf("lock.Read: %v", err)
 	}
 	// Pinned entries record their pins: the exact versions installed.
-	for virtual, want := range map[string]string{"kmd": "1.0.0", "smi": "2.0.0", "flash": "3.0.0", "topology": "4.0.0", "metalium": "5.0.0"} {
+	for virtual, want := range map[string]string{"kmd": "1.0.0", "topology": "4.0.0", "metalium": "5.0.0"} {
 		if got := l.SystemPackages[virtual]; got != want {
 			t.Errorf("lock system package %s = %q, want %q", virtual, got, want)
 		}

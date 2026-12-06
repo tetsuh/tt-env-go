@@ -12,8 +12,6 @@ var SystemVirtualPackages = []string{
 	"ninja",
 	"zlib",
 	"kmd",
-	"smi",
-	"flash",
 	"topology",
 	"metalium",
 }
@@ -23,8 +21,6 @@ var SystemVirtualPackages = []string{
 // against configured repositories before any system mutation.
 var PinnedVirtualPackages = map[string]bool{
 	"kmd":      true,
-	"smi":      true,
-	"flash":    true,
 	"topology": true,
 }
 
@@ -40,17 +36,18 @@ var OptionalVirtualPackages = map[string]bool{
 // _capture_system_packages.
 var CaptureVirtualPackages = []string{
 	"kmd",
-	"smi",
-	"flash",
 	"topology",
 	"metalium",
 }
 
 // PipPackages is the ordered list of Python packages installed into the release
 // virtualenv. Missing versions resolve to current pip candidates and are recorded
-// in the install lock.
+// in the install lock. tt-smi and tt-flash come from PyPI rather than the
+// Tenstorrent APT repository because PyPI tracks their upstream releases while
+// the APT packages lag behind (#95).
 var PipPackages = []string{
 	"tt-smi",
+	"tt-flash",
 	"tt-umd",
 	"textual",
 	"elasticsearch",

@@ -67,6 +67,7 @@ var installedDpkgVersions = map[string]string{
 
 var installedPipVersions = map[string]string{
 	"tt-smi":        "5.2.0",
+	"tt-flash":      "4.2.0",
 	"tt-umd":        "0.9.5",
 	"textual":       "0.59.0",
 	"elasticsearch": "8.11.0",
@@ -132,6 +133,30 @@ func newCapturer(t *testing.T, root, osRelease string) *Capturer {
 		GHCRDigest: func(_ context.Context, _ /*imageURL*/, _ /*tag*/ string) (string, error) {
 			return fakeGHCRDigest, nil
 		},
+	}
+}
+
+// TestCaptureRecordsSmiAndFlashFromVenv checks that tt-smi and tt-flash are
+// captured from the release venv, not as system packages (#95).
+func TestCaptureRecordsSmiAndFlashFromVenv(t *testing.T) {
+	root, osRelease := setupRoot(t)
+	c := newCapturer(t, root, osRelease)
+
+	res, err := c.Capture(context.Background(), "2026.06.01", Options{DryRun: true})
+	if err != nil {
+		t.Fatalf("Capture dry-run: %v", err)
+	}
+	var m manifest.Manifest
+	if err := json.Unmarshal(res.ManifestJSON, &m); err != nil {
+		t.Fatalf("rendered manifest is not valid JSON: %v", err)
+	}
+	if got := m.PythonPackages["tt-flash"]; got != "4.2.0" {
+		t.Errorf("python_packages.tt-flash = %q, want 4.2.0", got)
+	}
+	for _, virtual := range []string{"smi", "flash"} {
+		if v, ok := m.SystemPackages[virtual]; ok {
+			t.Errorf("system_packages.%s = %q, want absent", virtual, v)
+		}
 	}
 }
 
@@ -292,7 +317,7 @@ func TestCaptureMissingPinnedSystemPackageFails(t *testing.T) {
 	root, osRelease := setupRoot(t)
 	c := newCapturer(t, root, osRelease)
 	c.DpkgVersion = func(_ context.Context, name string) (string, bool, error) {
-		if name == "tt-flash" {
+		if name == "tt-topology" {
 			return "", false, nil // not installed
 		}
 		v, ok := installedDpkgVersions[name]

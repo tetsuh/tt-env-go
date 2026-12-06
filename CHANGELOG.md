@@ -30,6 +30,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   for choosing that template. Both dry-run and real installs summarize the
   resolution scope and explain skipped optional packages; a missing manifest
   lists available releases and suggests `--upgrade --like`.
+- **`install` / `capture`** take `tt-smi` and `tt-flash` from PyPI into the
+  release virtualenv instead of the Tenstorrent APT repository, which lags
+  behind upstream releases. The `smi` and `flash` system virtual packages are no
+  longer installed, pinned, or captured (pins in older manifests are ignored),
+  and `tt-flash` is captured under `python_packages`. Capturing from a release
+  installed before this change fails until `tt-flash` is in its virtualenv.
 
 ### Fixed
 

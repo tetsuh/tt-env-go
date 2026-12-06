@@ -19,6 +19,7 @@ var pipPackages = stackpolicy.PipPackages
 // a symlink, mirroring proto1's TT_PACKAGE_MANAGER_PIP_PACKAGE_COMMANDS.
 var pipPackageCommands = map[string]bool{
 	"tt-smi":    true,
+	"tt-flash":  true,
 	"tt-burnin": true,
 }
 
