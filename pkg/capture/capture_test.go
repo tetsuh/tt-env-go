@@ -351,6 +351,31 @@ func TestCaptureMissingOptionalSystemPackageOmitted(t *testing.T) {
 	}
 }
 
+// TestCaptureMissingOptionalPipPackageOmitted checks that a venv without the
+// optional tt-burnin still captures, omitting it (#97).
+func TestCaptureMissingOptionalPipPackageOmitted(t *testing.T) {
+	root, osRelease := setupRoot(t)
+	c := newCapturer(t, root, osRelease)
+	c.PipShowVersion = func(_ context.Context, _, pkg string) (string, bool, error) {
+		if pkg == "tt-burnin" {
+			return "", false, nil // optional, not installed
+		}
+		v, ok := installedPipVersions[pkg]
+		return v, ok, nil
+	}
+	res, err := c.Capture(context.Background(), "2026.06.01", Options{DryRun: true})
+	if err != nil {
+		t.Fatalf("optional missing pip package must not fail: %v", err)
+	}
+	var m manifest.Manifest
+	if err := json.Unmarshal(res.ManifestJSON, &m); err != nil {
+		t.Fatal(err)
+	}
+	if v, ok := m.PythonPackages["tt-burnin"]; ok {
+		t.Errorf("python_packages.tt-burnin = %q, want absent", v)
+	}
+}
+
 func TestCaptureMissingPipPackageFails(t *testing.T) {
 	root, osRelease := setupRoot(t)
 	c := newCapturer(t, root, osRelease)

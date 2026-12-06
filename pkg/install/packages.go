@@ -5,6 +5,7 @@ import (
 
 	"github.com/tetsuh/tt-env-go/pkg/manifest"
 	packagemanager "github.com/tetsuh/tt-env-go/pkg/package_manager"
+	"github.com/tetsuh/tt-env-go/pkg/stackpolicy"
 )
 
 // resolveSystemPackages maps the ordered virtual system packages to concrete
@@ -55,10 +56,16 @@ func resolveSystemPackages(osm *manifest.OSManifest, m *manifest.Manifest, upgra
 
 // resolvePipPackages maps the ordered pip packages to versions from the stack
 // manifest. Empty versions are resolved by pip and recorded in the lock. In
-// upgrade mode all versions are deliberately empty.
+// upgrade mode all versions are deliberately empty. Optional pip packages are
+// included only when the stack manifest declares them, in both modes.
 func resolvePipPackages(m *manifest.Manifest, upgrade bool) (map[string]string, error) {
 	out := make(map[string]string, len(pipPackages))
 	for _, name := range pipPackages {
+		if stackpolicy.IsOptionalPipPackage(name) {
+			if _, declared := m.PythonPackages[name]; !declared {
+				continue
+			}
+		}
 		if upgrade {
 			out[name] = ""
 			continue

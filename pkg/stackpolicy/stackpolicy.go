@@ -54,6 +54,20 @@ var PipPackages = []string{
 	"tt-burnin",
 }
 
+// OptionalPipPackages are installed only when the stack manifest declares them
+// in python_packages, and capture omits them when they are not installed.
+// tt-burnin is optional because its latest release pins an older pyluwen than
+// tt-smi and tt-flash, which would hold those back in the shared release
+// virtualenv (#97).
+var OptionalPipPackages = map[string]bool{
+	"tt-burnin": true,
+}
+
+// IsOptionalPipPackage reports whether the named pip package is optional.
+func IsOptionalPipPackage(name string) bool {
+	return OptionalPipPackages[name]
+}
+
 // IsOptionalVirtualPackage reports whether the named virtual package is optional.
 func IsOptionalVirtualPackage(virtual string) bool {
 	return OptionalVirtualPackages[virtual]
