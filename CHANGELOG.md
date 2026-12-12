@@ -52,11 +52,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and manifest lookups (`install`, `capture --base`, `diff`, `list`) prefer a
   local manifest over a catalog manifest with the same release name (`list`
   includes `local` in the bracketed status).
-- **`capture` / `install`** read only standard output from `dpkg-query`,
-  `rpm`, and the APT installed-package check. A warning on standard error (for
-  example, a malformed `/var/lib/dpkg/status` entry for another package) no
-  longer makes an installed package look missing; standard error is still
-  included in error messages.
+- **`capture` / `install`** read only standard output from `dpkg-query` and
+  `rpm` when probing installed package versions. A warning on standard error
+  (for example, a malformed `/var/lib/dpkg/status` entry for another package) no
+  longer makes an installed package look missing. If the query itself fails,
+  the error reports the exit status without the command's standard error.
 
 ## [0.1.1] - 2026-08-15
 
